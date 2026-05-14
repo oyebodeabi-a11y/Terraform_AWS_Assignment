@@ -2,26 +2,26 @@
 resource "aws_internet_gateway" "gw" {
   vpc_id = aws_vpc.main.id
   tags = {
-    Name = "my-server-IGW2"
+    Name = "aws-training-IGW2"
   }
 }
 
-# Public Subnet
-resource "aws_subnet" "public_subnet" {
+# Public Subnet 1
+resource "aws_subnet" "public_subnet1" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.0.1.0/24"
   map_public_ip_on_launch = true
   tags = {
-    Name = "my-server-Public-Subnet2"
+    Name = "aws-training-Public-Subnet1"
   }
 }
 
-# Private Subnet
-resource "aws_subnet" "private_subnet" {
+# Public Subnet 2
+resource "aws_subnet" "public_subnet2" {
   vpc_id     = aws_vpc.main.id
   cidr_block = "10.0.2.0/24"
   tags = {
-    Name = "my-server-Private-Subnet2"
+    Name = "aws-training-Public-Subnet2"
   }
 }
 
@@ -29,7 +29,7 @@ resource "aws_subnet" "private_subnet" {
 resource "aws_route_table" "public_route_table" {
   vpc_id = aws_vpc.main.id
   tags = {
-    Name = "my-server-Public-RT2"
+    Name = "aws-training-Public-RT"
   }
 
   route {
@@ -38,70 +38,47 @@ resource "aws_route_table" "public_route_table" {
   }
 }
 
-# Route Table for Private Subnet
-resource "aws_route_table" "private_route_table" {
-  vpc_id = aws_vpc.main.id
-  tags = {
-    Name = "my-server-Private-RT2"
-  }
-}
 
-# (NAT Gateway and Elastic IP resources here...)
-
-# Associate Public Route Table with Public Subnet
-resource "aws_route_table_association" "public_assoc" {
-  subnet_id      = aws_subnet.public_subnet.id
+# Associate Public Route Table with Public Subnet 1
+resource "aws_route_table_association" "public_assoc_1" {
+  subnet_id      = aws_subnet.public_subnet1.id
   route_table_id = aws_route_table.public_route_table.id
 }
 
-# Associate Private Route Table with Private Subnet
-resource "aws_route_table_association" "private_assoc" {
-  subnet_id      = aws_subnet.private_subnet.id
-  route_table_id = aws_route_table.private_route_table.id
+# Associate Public Route Table with Public Subnet 2
+resource "aws_route_table_association" "public_assoc_2" {
+  subnet_id      = aws_subnet.public_subnet2.id
+  route_table_id = aws_route_table.public_route_table.id
 }
-
 
 # IAM Role
 # (IAM Role and Policy Attachment resources here...)
 
 # EC2 Instance in the Public Subnet
-resource "aws_instance" "web_public" {
+resource "aws_instance" "web_public1" {
   ami                         = "ami-0d114020bf27f27cf"
   instance_type               = "t3.micro"
-  subnet_id                   = aws_subnet.public_subnet.id
+  subnet_id                   = aws_subnet.public_subnet1.id
   associate_public_ip_address = true
-  user_data                   = file("userdata.sh")
+  user_data                   = file("nginx.sh")
   vpc_security_group_ids      = [aws_security_group.allow_web.id]
   key_name                    = "abi"
   tags = {
-    Name = "my-server-Public-Instance2"
+    Name = "aws-training-Public-Instance1"
   }
 }
 
-# EC2 Instance in the Private Subnet
-resource "aws_instance" "web_private" {
-  ami                    = "ami-0d114020bf27f27cf"
-  instance_type          = "t3.micro"
-  subnet_id              = aws_subnet.private_subnet.id
-  vpc_security_group_ids = [aws_security_group.allow_web.id]
-  key_name               = "abi"
+# EC2 Instance in the Public Subnet2
+resource "aws_instance" "web_public2" {
+  ami                         = "ami-0d114020bf27f27cf"
+  instance_type               = "t3.micro"
+  subnet_id                   = aws_subnet.public_subnet2.id
+  associate_public_ip_address = true
+  user_data                   = file("jenkins.sh")
+  vpc_security_group_ids      = [aws_security_group.allow_web.id]
+  key_name                    = "abi"
   tags = {
-    Name = "my-server-Private-Instance2"
+    Name = "aws-training-Public-Instance2"
   }
 }
 
-# EBS Volume for Private EC2 Instance
-resource "aws_ebs_volume" "private_instance_volume" {
-  availability_zone = aws_instance.web_private.availability_zone
-  size              = 8
-  tags = {
-    Name = "my-server-Private-Instance-Volume2"
-  }
-}
-
-# Attach EBS Volume to Private EC2 Instance
-resource "aws_volume_attachment" "ebs_attach" {
-  device_name = "/dev/sdh"
-  volume_id   = aws_ebs_volume.private_instance_volume.id
-  instance_id = aws_instance.web_private.id
-}
